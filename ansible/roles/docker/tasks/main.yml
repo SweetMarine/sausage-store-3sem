@@ -10,6 +10,10 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+  register: docker_task_result
+  retries: 5
+  delay: 15
+  until: docker_task_result is succeeded
 
 - name: Ensure apt keyrings directory exists
   ansible.builtin.file:
@@ -22,6 +26,11 @@
     url: "{{ docker_apt_gpg_key_url }}"
     dest: "{{ docker_apt_keyring }}"
     mode: "0644"
+    timeout: 60
+  register: docker_task_result
+  retries: 5
+  delay: 15
+  until: docker_task_result is succeeded
 
 - name: Add Docker repository
   ansible.builtin.apt_repository:
@@ -36,6 +45,10 @@
     name: "{{ docker_packages }}"
     state: present
     update_cache: true
+  register: docker_task_result
+  retries: 5
+  delay: 15
+  until: docker_task_result is succeeded
 
 - name: Configure Docker daemon
   ansible.builtin.copy:

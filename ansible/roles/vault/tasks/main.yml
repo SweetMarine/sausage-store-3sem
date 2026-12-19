@@ -25,8 +25,8 @@
     name: "{{ vault_image }}"
     source: pull
   register: vault_image_pull
-  retries: 3
-  delay: 10
+  retries: 5
+  delay: 15
   until: vault_image_pull is succeeded
 
 - name: Run Vault container in dev mode
