@@ -62,8 +62,13 @@ metadata:
   annotations:
     helm.sh/hook: "post-install"
     helm.sh/hook-weight: "5"  # Вес, чтобы Job выполнялся после StatefulSet
-    # ArgoCD запускает hook при каждом sync — пересоздаём Job перед запуском
     helm.sh/hook-delete-policy: before-hook-creation
+    # В ArgoCD — Sync-hook, а не PostSync: PostSync ждёт Healthy, а backend-report
+    # не станет Healthy, пока этот Job не создаст пользователя reports.
+    # Job сам ждёт готовности MongoDB и идемпотентен.
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   template:
     spec:

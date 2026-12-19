@@ -1,4 +1,5 @@
 # ArgoCD Application для сосисочной.
+# Проект в ArgoCD называется как логин GitLab (s25829852).
 # Создаётся в UI ArgoCD (+ NEW APP → EDIT AS YAML) — у студента нет прав на kubectl в namespace argocd.
 # Перед этим в Settings → Repositories добавьте Helm-репозиторий Nexus (тип HELM, логин/пароль Nexus).
 #
@@ -9,7 +10,7 @@ kind: Application
 metadata:
   name: sausage-store-s25829852
 spec:
-  project: project-s25829852
+  project: s25829852
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: ep-namespace-12b85dc90ad943ee94beee82-g1
