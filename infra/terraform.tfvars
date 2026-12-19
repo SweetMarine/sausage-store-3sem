@@ -7,6 +7,8 @@ ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOI1YsPXoehq4W74tyYTK7FbDW
 zone                = "ru-central1-a"
 network_name        = "sausage-store-network"
 subnet_cidr         = "10.10.0.0/24"
+prod_zone           = "ru-central1-b"
+prod_subnet_cidr    = "10.10.1.0/24"
 security_group_name = "sausage-store-sg"
 image_family        = "ubuntu-2204-lts"
 

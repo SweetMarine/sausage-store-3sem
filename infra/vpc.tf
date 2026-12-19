@@ -17,6 +17,13 @@ resource "yandex_vpc_subnet" "infra_subnet" {
   v4_cidr_blocks = [var.subnet_cidr]
 }
 
+resource "yandex_vpc_subnet" "prod_subnet" {
+  name           = "${var.network_name}-${var.prod_zone}"
+  zone           = var.prod_zone
+  network_id     = yandex_vpc_network.infra_network.id
+  v4_cidr_blocks = [var.prod_subnet_cidr]
+}
+
 # Входящий трафик разрешён только на 22 (SSH) и 8200 (HTTP, Vault), исходящий — весь.
 resource "yandex_vpc_security_group" "infra_sg" {
   name        = var.security_group_name

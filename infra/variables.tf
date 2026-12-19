@@ -37,7 +37,19 @@ variable "network_name" {
 }
 
 variable "subnet_cidr" {
-  description = "CIDR подсети"
+  description = "CIDR подсети в основной зоне (vm-dev)"
+  type        = string
+}
+
+# vm-prod вынесена в отдельную зону: квота на объём network-hdd дисков считается по зонам
+variable "prod_zone" {
+  description = "Зона доступности для vm-prod"
+  type        = string
+  default     = "ru-central1-b"
+}
+
+variable "prod_subnet_cidr" {
+  description = "CIDR подсети в зоне vm-prod"
   type        = string
 }
 

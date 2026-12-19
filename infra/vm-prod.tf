@@ -6,7 +6,7 @@ resource "yandex_compute_instance" "vm_prod" {
   name                      = var.vm_prod.name
   hostname                  = var.vm_prod.name
   platform_id               = var.vm_platform_id
-  zone                      = var.zone
+  zone                      = var.prod_zone
   allow_stopping_for_update = true
 
   # Новые версии образа в семействе не должны пересоздавать ВМ
@@ -34,7 +34,7 @@ resource "yandex_compute_instance" "vm_prod" {
   }
 
   network_interface {
-    subnet_id          = yandex_vpc_subnet.infra_subnet.id
+    subnet_id          = yandex_vpc_subnet.prod_subnet.id
     nat                = true
     security_group_ids = [yandex_vpc_security_group.infra_sg.id]
   }

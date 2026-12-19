@@ -52,7 +52,7 @@
 ## Terraform
 
 * Облачная сеть + подсеть, группа безопасности (вход только TCP 22 и 8200, выход — всё),
-  ВМ `vm-dev` и `vm-prod` (Ubuntu 22.04) с этой группой безопасности.
+  ВМ `vm-dev` (ru-central1-a) и `vm-prod` (ru-central1-b, отдельная подсеть — квота на объём HDD считается по зонам) с этой группой безопасности.
 * State хранится в GitLab (**Operate → Terraform states**, имя `tfstate`). Адреса backend'а
   передаются через `TF_HTTP_ADDRESS`/`TF_HTTP_LOCK_ADDRESS`/`TF_HTTP_UNLOCK_ADDRESS` из `.gitlab-ci.yml`.
 
