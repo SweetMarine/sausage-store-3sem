@@ -24,11 +24,7 @@ spec:
         ports:
         - containerPort: {{ .Values.mongodb.containerPort }}
         resources:
-          requests:
-            memory: "128Mi"
-            cpu: "50m"
-          limits:
-            memory: "256Mi"
+{{ toYaml .Values.mongodb.resources | indent 10 }}
         volumeMounts:
         - name: mongodb-data
           mountPath: /data/db
@@ -62,12 +58,16 @@ metadata:
   annotations:
     helm.sh/hook: "post-install"
     helm.sh/hook-weight: "5"  # Вес, чтобы Job выполнялся после StatefulSet
+    # ArgoCD запускает hook при каждом sync — пересоздаём Job перед запуском
+    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   template:
     spec:
       containers:
       - name: mongodb-init
         image: mongo:7.0
+        resources:
+{{ toYaml .Values.mongodb.initResources | indent 10 }}
         envFrom:
           - configMapRef:
               name: mongodb-conf
@@ -80,11 +80,15 @@ spec:
           done
           mongosh --host mongodb --username ${MONGO_INITDB_ROOT_USERNAME} --password ${MONGO_INITDB_ROOT_PASSWORD} --authenticationDatabase admin --eval "
             db = db.getSiblingDB('${MONGO_REPORTS_DATABASE}');
-            db.createUser({
-              user: '${MONGO_REPORTS_USERNAME}',
-              pwd: '${MONGO_REPORTS_PASSWORD}',
-              roles: [{ role: 'readWrite', db: '${MONGO_REPORTS_DATABASE}' }]
-            });
+            if (db.getUser('${MONGO_REPORTS_USERNAME}') === null) {
+              db.createUser({
+                user: '${MONGO_REPORTS_USERNAME}',
+                pwd: '${MONGO_REPORTS_PASSWORD}',
+                roles: [{ role: 'readWrite', db: '${MONGO_REPORTS_DATABASE}' }]
+              });
+            } else {
+              print('user ${MONGO_REPORTS_USERNAME} already exists');
+            }
           "
       restartPolicy: OnFailure
   backoffLimit: 4
@@ -100,4 +104,4 @@ data:
   MONGO_INITDB_ROOT_PASSWORD: {{ .Values.mongodb.env.MONGO_INITDB_ROOT_PASSWORD }}
   MONGO_REPORTS_DATABASE: {{ .Values.mongodb.env.MONGO_REPORTS_DATABASE }}
   MONGO_REPORTS_USERNAME: {{ .Values.mongodb.env.MONGO_REPORTS_USERNAME }}
-  MONGO_REPORTS_PASSWORD: {{ .Values.mongodb.env.MONGO_REPORTS_PASSWORD }}
+  MONGO_REPORTS_PASSWORD: {{ .Values.mongodb.env.MONGO_REPORTS_PASSWORD }}

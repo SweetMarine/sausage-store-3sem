@@ -1,0 +1,17 @@
+---
+- name: Deploy Vault in dev mode
+  hosts: all
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Wait for the VM to become reachable over SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+  roles:
+    - docker
+    - vault

@@ -1,0 +1,99 @@
+---
+- name: Check that Vault root token is set
+  ansible.builtin.assert:
+    that:
+      - vault_dev_root_token | length > 0
+    fail_msg: "Set VAULT_DEV_ROOT_TOKEN (CI/CD variable) — it is used as the Vault dev root token"
+    quiet: true
+
+- name: Create directory for Vault configuration
+  ansible.builtin.file:
+    path: "{{ vault_config_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Create Vault data directory
+  ansible.builtin.file:
+    path: "{{ vault_data_dir }}"
+    state: directory
+    owner: "100"
+    group: "1000"
+    mode: "0750"
+
+- name: Run Vault container in dev mode
+  community.docker.docker_container:
+    name: "{{ vault_container_name }}"
+    image: "{{ vault_image }}"
+    command: server -dev
+    state: started
+    restart_policy: unless-stopped
+    capabilities:
+      - IPC_LOCK
+    published_ports:
+      - "{{ vault_port }}:8200"
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: "{{ vault_dev_root_token }}"
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+      VAULT_ADDR: "http://127.0.0.1:8200"
+    volumes:
+      - "{{ vault_config_dir }}:/vault/config"
+      - "{{ vault_data_dir }}:/vault/file"
+  no_log: true
+
+- name: Wait for Vault to become ready (dev server is initialized and unsealed)
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/health"
+    status_code: 200
+  register: vault_health
+  until: vault_health.status == 200
+  retries: 30
+  delay: 2
+
+- name: Get enabled secret engines
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/mounts"
+    headers:
+      X-Vault-Token: "{{ vault_dev_root_token }}"
+  register: vault_mounts
+  no_log: true
+
+- name: Enable KV v2 secret engine
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/mounts/{{ vault_kv_mount }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_dev_root_token }}"
+    body_format: json
+    body:
+      type: kv
+      options:
+        version: "2"
+    status_code: [200, 204]
+  when: (vault_kv_mount ~ '/') not in vault_mounts.json.data
+  changed_when: true
+  no_log: true
+
+- name: Read current application secrets
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/{{ vault_kv_mount }}/data/{{ vault_secret_path }}"
+    headers:
+      X-Vault-Token: "{{ vault_dev_root_token }}"
+    status_code: [200, 404]
+  register: vault_current_secret
+  no_log: true
+
+- name: Put application secrets to Vault KV
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/{{ vault_kv_mount }}/data/{{ vault_secret_path }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_dev_root_token }}"
+    body_format: json
+    body:
+      data: "{{ vault_app_secrets }}"
+    status_code: [200, 204]
+  when: >-
+    vault_current_secret.status == 404 or
+    vault_current_secret.json.data.data != vault_app_secrets
+  changed_when: true
+  no_log: true

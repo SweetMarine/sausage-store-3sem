@@ -1,4 +1,12 @@
 .env
 .github
 authorized_key.json
-infra/.terraform*
+infra/.terraform/
+infra/tfplan
+infra/*.tfstate*
+infra/test/*.test
+*.pem
+id_rsa*
+id_ed25519*
+kubeconfig*
+vm.env

@@ -22,11 +22,7 @@ spec:
         ports:
         - containerPort: {{ .Values.postgresql.containerPort }}
         resources:
-          requests:
-            memory: "128Mi"
-            cpu: "50m"
-          limits:
-            memory: "256Mi"
+{{ toYaml .Values.postgresql.resources | indent 10 }}
         volumeMounts:
         - name: postgresql-data
           mountPath: /var/lib/postgresql/data

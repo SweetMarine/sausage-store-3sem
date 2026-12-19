@@ -13,18 +13,18 @@ frontend:
   service:
     port: 80
   ingress:
-    host: <your-id-or-login>.2sem.students-projects.ru
+    host: s25829852.2sem.students-projects.ru
     path: /
     pathType: Prefix
   containerPort: 80
   image: <your-dockerhub>/sausage-frontend:latest
   resources:
     requests:
-      memory: "128Mi"
-      cpu: "100m"
+      memory: "64Mi"
+      cpu: "50m"
     limits:
       memory: "128Mi"
-      cpu: "1"
+      cpu: "300m"
   nginxConf: nginx.conf
 
 backend:
@@ -53,7 +53,7 @@ backend:
       cpu: "100m"
     limits:
       memory: "512Mi"
-      cpu: "1"
+      cpu: "800m"
   containerPort: 8080
   livenessProbe:
     httpGet:
@@ -64,6 +64,8 @@ backend:
     timeoutSeconds: 1
     failureThreshold: 6
   vpa:
+    # CRD VerticalPodAutoscaler в учебном кластере нет — не включать
+    enabled: false
     updatePolicy:
       updateMode: "Auto"
     resourcePolicy:
@@ -89,13 +91,15 @@ backend-report:
   image: <your-dockerhub>/sausage-backend-report:latest
   resources:
     requests:
-      memory: "128Mi"
+      memory: "64Mi"
       cpu: "0.1"
     limits:
       memory: "256Mi"
       cpu: "0.2"
+  hpa:
+    enabled: true
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 3
   metrics:
   - type: Resource
     resource:
@@ -114,6 +118,13 @@ infra:
       POSTGRES_PASSWORD: "passwordstore"
       PGDATA: /var/lib/postgresql/data/pgdata
     containerPort: 5432
+    resources:
+      requests:
+        memory: "128Mi"
+        cpu: "50m"
+      limits:
+        memory: "256Mi"
+        cpu: "300m"
   mongodb:
     env:
       MONGO_INITDB_ROOT_USERNAME: root
@@ -122,3 +133,17 @@ infra:
       MONGO_REPORTS_USERNAME: reports
       MONGO_REPORTS_PASSWORD: reportspassword
     containerPort: 27017
+    resources:
+      requests:
+        memory: "128Mi"
+        cpu: "50m"
+      limits:
+        memory: "256Mi"
+        cpu: "300m"
+    initResources:
+      requests:
+        memory: "64Mi"
+        cpu: "50m"
+      limits:
+        memory: "128Mi"
+        cpu: "100m"

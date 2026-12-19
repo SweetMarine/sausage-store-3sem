@@ -52,6 +52,7 @@ spec:
           items:
             - key: port
               path: port
+{{- if .Values.hpa.enabled }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -67,4 +68,5 @@ spec:
     kind: Deployment
     name: {{ .Release.Name }}-{{ .Chart.Name }}
   metrics:
-{{ toYaml .Values.metrics | indent 4 }} 
+{{ toYaml .Values.metrics | indent 4 }}
+{{- end }}

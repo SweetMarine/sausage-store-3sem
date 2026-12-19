@@ -1,0 +1,14 @@
+# Запуск: cd infra && checkov --config-file .checkov.yml
+directory:
+  - .
+framework:
+  - terraform
+# CKV_SECRET_13 — пример пропуска проверки (как в задании).
+skip-check:
+  - CKV_SECRET_13
+external-checks-dir:
+  - ./custom_policies
+output: cli
+compact: true
+# Failed-проверки не роняют пайплайн
+soft-fail: true

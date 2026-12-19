@@ -1,42 +1,241 @@
-# Пример stages для пайплайна
-# stages:
-#   - tests
-#   - plan
-#   - apply
-#   - terratest
-#   - ansible_deploy
-#   - destroy
-#   - build
-#   - package
-  
-  
-# Выполнение тестов checkov
-#security_scan:
+# Пайплайн запускается вручную: Build → Pipelines → Run pipeline, выбрать OPERATION.
+#
+# OPERATION=terraform: security_scan (checkov) → plan → apply (manual) → terratest → destroy (manual)
+# OPERATION=ansible:   get-vm-address → ansible-deploy (Docker + Vault на vm-dev)
+# OPERATION=k8s:       build-and-push-images → package-helm-chart (manual, push в Nexus)
+#
+# Необходимые CI/CD-переменные (Settings → CI/CD → Variables):
+#   AUTHORIZED_KEY           base64 от authorized_key.json сервисного аккаунта YC   (masked)
+#   TF_HTTP_PASSWORD         Access Token со scope api, read_api                     (masked)
+#   TF_VAR_cloud_id          ID облака
+#   TF_VAR_folder_id         ID каталога
+#   SSH_PRIVATE_KEY          приватный SSH-ключ (тип File), пара к ssh_public_key из infra/terraform.tfvars
+#   VAULT_DEV_ROOT_TOKEN     root-токен Vault (dev)                                  (masked)
+#   DOCKER_USER, DOCKER_PASSWORD                                                     (masked)
+#   NEXUS_HELM_REPO, NEXUS_HELM_REPO_USER, NEXUS_HELM_REPO_PASSWORD                  (masked)
 
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api|trigger)$/
+
+stages:
+  - tests
+  - plan
+  - apply
+  - terratest
+  - ansible_deploy
+  - destroy
+  - build
+  - package
+
+variables:
+  OPERATION:
+    description: "Select CI/CD-operation"
+    value: "terraform"
+    options:
+      - "terraform"
+      - "ansible"
+      - "k8s"
+  TF_ROOT: ${CI_PROJECT_DIR}/infra
+  TF_STATE_NAME: tfstate
+  # Terraform state во встроенном в GitLab модуле Terraform states (backend "http")
+  TF_HTTP_ADDRESS: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/${TF_STATE_NAME}
+  TF_HTTP_LOCK_ADDRESS: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/${TF_STATE_NAME}/lock
+  TF_HTTP_UNLOCK_ADDRESS: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/${TF_STATE_NAME}/lock
+  # Зеркало провайдеров Yandex Cloud
+  TF_CLI_CONFIG_FILE: ${CI_PROJECT_DIR}/infra/.terraformrc
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TERRAFORM_VERSION: "1.9.8"
+
+# ---------------------------------------------------------------------------
+# Шаблоны
+# ---------------------------------------------------------------------------
+.terraform:
+  image:
+    name: hashicorp/terraform:${TERRAFORM_VERSION}
+    entrypoint: [""]
+  tags:
+    - docker
+  before_script:
+    - cd ${TF_ROOT}
+    - echo ${AUTHORIZED_KEY} | base64 -d > ./authorized_key.json
+    - terraform init
+  cache:
+    key: terraform-providers
+    paths:
+      - infra/.terraform/providers
+
+.rules_terraform:
+  rules:
+    - if: $OPERATION == "terraform"
+      when: on_success
+
+# ---------------------------------------------------------------------------
+# OPERATION = terraform
+# ---------------------------------------------------------------------------
+
+# Выполнение тестов checkov (до развёртывания, failed-проверки не роняют пайплайн: soft-fail в .checkov.yml)
+security_scan:
+  stage: tests
+  image:
+    name: bridgecrew/checkov:3
+    entrypoint: [""]
+  tags:
+    - docker
+  script:
+    - cd ${TF_ROOT}
+    - checkov --config-file .checkov.yml
+  extends: .rules_terraform
 
 # Terraform plan для инфраструктуры
-#plan:
+plan:
+  stage: plan
+  extends: [.terraform, .rules_terraform]
+  script:
+    - terraform fmt -check -recursive -diff || true
+    - terraform validate
+    - terraform plan -out=tfplan
+  artifacts:
+    name: tfplan
+    paths:
+      - infra/tfplan
+      - infra/.terraform.lock.hcl
+    expire_in: 1 day
+  needs:
+    - security_scan
 
+# Создание инфраструктуры Terraform (запуск вручную)
+apply:
+  stage: apply
+  extends: .terraform
+  script:
+    - terraform apply -auto-approve tfplan
+    - terraform output
+  needs:
+    - plan
+  dependencies:
+    - plan
+  rules:
+    - if: $OPERATION == "terraform"
+      when: manual
 
-# Создание инфраструктуры Terraform
-#apply:
+# Выполнение тестов terratest (после развёртывания, при ошибке пайплайн Failed)
+terratest:
+  stage: terratest
+  image: golang:1.26
+  tags:
+    - docker
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq unzip > /dev/null
+    - curl -sSfL -o /tmp/terraform.zip "https://hashicorp-releases.yandexcloud.net/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+    - unzip -o -q /tmp/terraform.zip -d /usr/local/bin && terraform version
+    - cd ${TF_ROOT}
+    - echo ${AUTHORIZED_KEY} | base64 -d > ./authorized_key.json
+  script:
+    - cd test
+    - test -f go.mod || go mod init terratest
+    - go mod tidy
+    - go test -v -timeout 30m ./...
+  needs:
+    - apply
+  dependencies:
+    - apply
+  allow_failure: false
+  extends: .rules_terraform
 
+# Удаление инфраструктуры Terraform (запуск вручную, не блокирует пайплайн)
+destroy:
+  stage: destroy
+  extends: .terraform
+  script:
+    - terraform destroy -auto-approve
+  needs: []
+  rules:
+    - if: $OPERATION == "terraform"
+      when: manual
+      allow_failure: true
 
-# Выполнение тестов terratest
-#terratest:
+# ---------------------------------------------------------------------------
+# OPERATION = ansible
+# ---------------------------------------------------------------------------
 
+# Получение IP-адреса vm-dev из Terraform state
+get-vm-address:
+  stage: plan
+  extends: .terraform
+  script:
+    - VM_DEV_IP=$(terraform output -raw vm_dev_address)
+    - test -n "${VM_DEV_IP}"
+    - echo "VM_DEV_IP=${VM_DEV_IP}" > ${CI_PROJECT_DIR}/vm.env
+    - cat ${CI_PROJECT_DIR}/vm.env
+  artifacts:
+    reports:
+      dotenv: vm.env
+  rules:
+    - if: $OPERATION == "ansible"
 
-# Деплой ansible-playbook
-#ansible-deploy:
+# Деплой ansible-playbook: установка Docker и запуск Vault (dev) на vm-dev
+ansible-deploy:
+  stage: ansible_deploy
+  image: python:3.12-slim
+  tags:
+    - docker
+  variables:
+    ANSIBLE_CONFIG: ${CI_PROJECT_DIR}/ansible/ansible.cfg
+    ANSIBLE_FORCE_COLOR: "true"
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssh-client > /dev/null
+    - pip install -q "ansible-core>=2.17,<2.19"
+    - ansible-galaxy collection install "community.docker:>=3.10.0,<5.0.0"
+    - chmod 600 "${SSH_PRIVATE_KEY}"
+  script:
+    - cd ansible
+    - ansible-playbook -i inventory/vm.yml vault-playbook.yml --private-key "${SSH_PRIVATE_KEY}"
+    - echo "Vault UI -> http://${VM_DEV_IP}:8200"
+  needs:
+    - get-vm-address
+  rules:
+    - if: $OPERATION == "ansible"
 
-
-# Удаление инфраструктуры Terraform
-#destroy:
-
+# ---------------------------------------------------------------------------
+# OPERATION = k8s
+# ---------------------------------------------------------------------------
 
 # Сборка и пуш Docker-образов в DockerHub
-#build-and-push-images:
+build-and-push-images:
+  stage: build
+  before_script:
+    - echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USER}" --password-stdin
+  script:
+    - docker build --build-arg VERSION=$CI_COMMIT_SHA --push -t ${DOCKER_USER}/sausage-backend:latest -t ${DOCKER_USER}/sausage-backend:${CI_COMMIT_SHORT_SHA} ./backend/
+    - docker build --push -t ${DOCKER_USER}/sausage-frontend:latest -t ${DOCKER_USER}/sausage-frontend:${CI_COMMIT_SHORT_SHA} ./frontend/
+    - docker build --push -t ${DOCKER_USER}/sausage-backend-report:latest -t ${DOCKER_USER}/sausage-backend-report:${CI_COMMIT_SHORT_SHA} ./backend-report/
+  rules:
+    - if: $OPERATION == "k8s"
+      when: always
 
-
-# Упаковка и пуш Helm-чарта в Nexus
-#package-helm-chart:
+# Упаковка и пуш Helm-чарта в Nexus.
+# Версия чарта = <major.minor из Chart.yaml>.<номер пайплайна>, чтобы каждая публикация была уникальной
+# и ArgoCD (targetRevision: 1.0.*) подхватывал новую версию.
+package-helm-chart:
+  stage: package
+  image:
+    name: alpine/helm:3.12.0
+    entrypoint: [""]
+  script:
+    - apk add --no-cache curl
+    - BASE_VERSION=$(grep '^version:' sausage-store-chart/Chart.yaml | awk '{print $2}' | cut -d. -f1,2)
+    - CHART_VERSION="${BASE_VERSION}.${CI_PIPELINE_IID}"
+    - helm lint ./sausage-store-chart/
+    - helm package ./sausage-store-chart/ --version "${CHART_VERSION}"
+    - curl --fail -u "$NEXUS_HELM_REPO_USER:$NEXUS_HELM_REPO_PASSWORD" "${NEXUS_HELM_REPO%/}/" --upload-file sausage-store-${CHART_VERSION}.tgz
+    - echo "Uploaded sausage-store ${CHART_VERSION} to ${NEXUS_HELM_REPO}"
+  needs:
+    - build-and-push-images
+  rules:
+    - if: $OPERATION == "k8s"
+      when: manual
+  tags:
+    - docker

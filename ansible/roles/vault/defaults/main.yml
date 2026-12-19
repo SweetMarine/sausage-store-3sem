@@ -1,0 +1,23 @@
+---
+vault_image: hashicorp/vault:1.18
+vault_container_name: vault
+vault_port: 8200
+vault_addr: "http://127.0.0.1:{{ vault_port }}"
+vault_config_dir: /opt/vault/config
+vault_data_dir: /opt/vault/data
+
+# Root-токен dev-сервера. Берётся из CI/CD-переменной VAULT_DEV_ROOT_TOKEN.
+vault_dev_root_token: "{{ lookup('ansible.builtin.env', 'VAULT_DEV_ROOT_TOKEN') }}"
+
+# KV v2 движок и путь, которые читает backend (spring.config.import=vault://kv/sausage-store)
+vault_kv_mount: kv
+vault_secret_path: sausage-store
+
+# Секреты приложения. Значения берутся из CI/CD-переменных,
+# по умолчанию — совпадают с values.yaml чарта (infra.postgresql / infra.mongodb).
+vault_app_secrets:
+  spring.datasource.username: "{{ lookup('ansible.builtin.env', 'SPRING_DATASOURCE_USERNAME') | default('store', true) }}"
+  spring.datasource.password: "{{ lookup('ansible.builtin.env', 'SPRING_DATASOURCE_PASSWORD') | default('passwordstore', true) }}"
+  spring.data.mongodb.uri: "{{ lookup('ansible.builtin.env', 'SPRING_DATA_MONGODB_URI') | default(vault_default_mongodb_uri, true) }}"
+
+vault_default_mongodb_uri: mongodb://reports:reportspassword@mongodb:27017/sausage-store

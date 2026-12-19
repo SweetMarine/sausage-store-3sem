@@ -74,6 +74,7 @@ spec:
               path: report_path
             - key: log_path
               path: log_path
+{{- if .Values.vpa.enabled }}
 ---
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
@@ -87,4 +88,5 @@ spec:
   updatePolicy:
 {{ toYaml .Values.vpa.updatePolicy | indent 4 }} 
   resourcePolicy:
-{{ toYaml .Values.vpa.resourcePolicy | indent 4 }} 
+{{ toYaml .Values.vpa.resourcePolicy | indent 4 }}
+{{- end }}

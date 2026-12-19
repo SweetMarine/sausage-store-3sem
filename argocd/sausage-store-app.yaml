@@ -1,0 +1,39 @@
+# ArgoCD Application для сосисочной.
+# Создаётся в UI ArgoCD (+ NEW APP → EDIT AS YAML) — у студента нет прав на kubectl в namespace argocd.
+# Перед этим в Settings → Repositories добавьте Helm-репозиторий Nexus (тип HELM, логин/пароль Nexus).
+#
+# Значения ниже переопределяют values.yaml внутри чарта; остальные параметры берутся из чарта.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sausage-store-s25829852
+spec:
+  project: project-s25829852
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: ep-namespace-12b85dc90ad943ee94beee82-g1
+  source:
+    path: ''
+    repoURL: 'https://nexus.infra.students-projects.ru/repository/<your-helm-repo>/'
+    chart: sausage-store
+    # Любая версия 1.0.x — после каждой публикации чарта из GitLab CI ArgoCD подтянет новую
+    targetRevision: 1.0.*
+    helm:
+      values: |
+        global:
+          vault:
+            host: <vm-dev-ip>
+            vaultToken: <VAULT_DEV_ROOT_TOKEN>
+        frontend:
+          image: <dockerhub-user>/sausage-frontend:latest
+          ingress:
+            host: s25829852.2sem.students-projects.ru
+        backend:
+          image: <dockerhub-user>/sausage-backend:latest
+        backend-report:
+          image: <dockerhub-user>/sausage-backend-report:latest
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false

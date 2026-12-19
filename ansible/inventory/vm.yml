@@ -1,0 +1,7 @@
+# IP-адрес dev-ВМ передаётся через переменную окружения VM_DEV_IP
+# (в CI её выставляет job get-vm-address из `terraform output vm_dev_address`).
+all:
+  hosts:
+    server:
+      ansible_host: "{{ lookup('ansible.builtin.env', 'VM_DEV_IP') }}"
+      ansible_user: "{{ lookup('ansible.builtin.env', 'VM_SSH_USER') | default('ubuntu', true) }}"
