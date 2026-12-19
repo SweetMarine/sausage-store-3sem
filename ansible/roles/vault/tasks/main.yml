@@ -20,6 +20,15 @@
     group: "1000"
     mode: "0750"
 
+- name: Pull Vault image
+  community.docker.docker_image:
+    name: "{{ vault_image }}"
+    source: pull
+  register: vault_image_pull
+  retries: 3
+  delay: 10
+  until: vault_image_pull is succeeded
+
 - name: Run Vault container in dev mode
   community.docker.docker_container:
     name: "{{ vault_container_name }}"
@@ -38,7 +47,8 @@
     volumes:
       - "{{ vault_config_dir }}:/vault/config"
       - "{{ vault_data_dir }}:/vault/file"
-  no_log: true
+  # Скрываем вывод, т.к. в нём root-токен; для отладки: -e vault_hide_secrets=false
+  no_log: "{{ vault_hide_secrets | default(true) | bool }}"
 
 - name: Wait for Vault to become ready (dev server is initialized and unsealed)
   ansible.builtin.uri:

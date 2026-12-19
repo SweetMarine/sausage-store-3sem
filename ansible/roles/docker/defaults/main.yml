@@ -15,5 +15,7 @@ docker_apt_keyring: /etc/apt/keyrings/docker.asc
 docker_users:
   - "{{ ansible_user | default('ubuntu') }}"
 
-# Зеркала Docker Hub, например ["https://mirror.gcr.io"]
-docker_registry_mirrors: []
+# Зеркала Docker Hub. mirror.gcr.io доступен из Yandex Cloud; если зеркало недоступно,
+# docker сам обращается к Docker Hub напрямую.
+docker_registry_mirrors:
+  - https://mirror.gcr.io
