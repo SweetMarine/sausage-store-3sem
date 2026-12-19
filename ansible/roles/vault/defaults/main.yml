@@ -1,5 +1,10 @@
 ---
-vault_image: hashicorp/vault:1.18
+vault_version: "1.18.5"
+vault_image: "hashicorp/vault:{{ vault_version }}"
+# Запасной вариант, если образ не скачивается с Docker Hub:
+# собрать образ локально из бинарника с зеркала HashiCorp в Yandex Cloud
+vault_releases_mirror: https://hashicorp-releases.yandexcloud.net
+vault_build_dir: /opt/vault/build
 vault_container_name: vault
 vault_port: 8200
 vault_addr: "http://127.0.0.1:{{ vault_port }}"

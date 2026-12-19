@@ -20,14 +20,75 @@
     group: "1000"
     mode: "0750"
 
-- name: Pull Vault image
-  community.docker.docker_image:
-    name: "{{ vault_image }}"
-    source: pull
-  register: vault_image_pull
-  retries: 5
-  delay: 15
-  until: vault_image_pull is succeeded
+- name: Get Vault image
+  block:
+    - name: Pull Vault image
+      community.docker.docker_image:
+        name: "{{ vault_image }}"
+        source: pull
+      register: vault_image_pull
+      retries: 2
+      delay: 10
+      until: vault_image_pull is succeeded
+
+  rescue:
+    - name: Collect network diagnostics from the VM
+      ansible.builtin.shell: |
+        set +e
+        ip -br link; ip route get 1.1.1.1
+        for u in https://registry-1.docker.io/v2/ https://mirror.gcr.io/v2/ {{ vault_releases_mirror }}/; do
+          printf '%s ' "$u"; curl -s -o /dev/null -m 15 -w '%{http_code} tls=%{time_appconnect}s\n' "$u" || echo "FAIL rc=$?"
+        done
+      args:
+        executable: /bin/bash
+      register: vault_net_diag
+      changed_when: false
+      failed_when: false
+
+    - name: Show network diagnostics
+      ansible.builtin.debug:
+        var: vault_net_diag.stdout_lines
+
+    - name: Install unzip
+      ansible.builtin.apt:
+        name: unzip
+        state: present
+
+    - name: Create Vault build directory
+      ansible.builtin.file:
+        path: "{{ vault_build_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download Vault binary from Yandex Cloud HashiCorp mirror
+      ansible.builtin.unarchive:
+        src: "{{ vault_releases_mirror }}/vault/{{ vault_version }}/vault_{{ vault_version }}_linux_{{ docker_apt_arch | default('amd64') }}.zip"
+        dest: "{{ vault_build_dir }}"
+        remote_src: true
+        creates: "{{ vault_build_dir }}/vault"
+      register: vault_binary_download
+      retries: 5
+      delay: 10
+      until: vault_binary_download is succeeded
+
+    - name: Create Dockerfile for local Vault image
+      ansible.builtin.copy:
+        dest: "{{ vault_build_dir }}/Dockerfile"
+        mode: "0644"
+        content: |
+          FROM scratch
+          COPY vault /bin/vault
+          ENV HOME=/vault
+          EXPOSE 8200
+          ENTRYPOINT ["/bin/vault"]
+          CMD ["server", "-dev"]
+
+    - name: Build local Vault image
+      community.docker.docker_image:
+        name: "{{ vault_image }}"
+        source: build
+        build:
+          path: "{{ vault_build_dir }}"
 
 - name: Run Vault container in dev mode
   community.docker.docker_container:
