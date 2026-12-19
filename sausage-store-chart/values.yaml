@@ -1,7 +1,12 @@
 global:
   imagePullPolicy: Always
+  # Namespace работает с PodSecurity "restricted"
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
   vault:
-    host: <your-vault-host-ip>
+    host: 89.169.157.242
     name: vault
     vaultToken: someToken
 
@@ -10,14 +15,20 @@ frontend:
   revisionHistoryLimit: 15
   strategy:
     type: Recreate
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
   service:
     port: 80
   ingress:
     host: s25829852.2sem.students-projects.ru
     path: /
     pathType: Prefix
-  containerPort: 80
-  image: <your-dockerhub>/sausage-frontend:latest
+  containerPort: 8080
+  image: sweetmarinesh/sausage-frontend:latest
   resources:
     requests:
       memory: "64Mi"
@@ -36,6 +47,12 @@ backend:
     postgresUri: jdbc:postgresql://postgresql:5432/sausage-store
     reportPath: /logs/reports
     logPath: /logs
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
   service:
     port: 8080
   revisionHistoryLimit: 15
@@ -45,7 +62,7 @@ backend:
     rollingUpdate:
       maxUnavailable: 50%
       maxSurge: 20%
-  image: <your-dockerhub>/sausage-backend:latest
+  image: sweetmarinesh/sausage-backend:latest
   imagePullPolicy: Always
   resources:
     requests:
@@ -88,7 +105,13 @@ backend-report:
   env:
     port: 8080
     db: mongodb://reports:reportspassword@mongodb:27017/sausage-store
-  image: <your-dockerhub>/sausage-backend-report:latest
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  image: sweetmarinesh/sausage-backend-report:latest
   resources:
     requests:
       memory: "64Mi"
@@ -118,6 +141,13 @@ infra:
       POSTGRES_PASSWORD: "passwordstore"
       PGDATA: /var/lib/postgresql/data/pgdata
     containerPort: 5432
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 999
+      runAsGroup: 999
+      fsGroup: 999
+      seccompProfile:
+        type: RuntimeDefault
     resources:
       requests:
         memory: "128Mi"
@@ -133,6 +163,13 @@ infra:
       MONGO_REPORTS_USERNAME: reports
       MONGO_REPORTS_PASSWORD: reportspassword
     containerPort: 27017
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 999
+      runAsGroup: 999
+      fsGroup: 999
+      seccompProfile:
+        type: RuntimeDefault
     resources:
       requests:
         memory: "128Mi"

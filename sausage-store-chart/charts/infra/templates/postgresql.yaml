@@ -13,9 +13,13 @@ spec:
       labels:
         app: postgresql
     spec:
+      securityContext:
+{{ toYaml .Values.postgresql.podSecurityContext | indent 8 }}
       containers:
       - name: postgresql
         image: postgres:16
+        securityContext:
+{{ toYaml .Values.global.containerSecurityContext | indent 10 }}
         envFrom:
           - configMapRef:
               name: postgresql-conf

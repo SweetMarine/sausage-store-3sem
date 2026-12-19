@@ -15,7 +15,7 @@ spec:
     namespace: ep-namespace-12b85dc90ad943ee94beee82-g1
   source:
     path: ''
-    repoURL: 'https://nexus.infra.students-projects.ru/repository/<your-helm-repo>/'
+    repoURL: 'https://nexus.infra.students-projects.ru/repository/s25829852-helm/'
     chart: sausage-store
     # Любая версия 1.0.x — после каждой публикации чарта из GitLab CI ArgoCD подтянет новую
     targetRevision: 1.0.*
@@ -23,16 +23,16 @@ spec:
       values: |
         global:
           vault:
-            host: <vm-dev-ip>
+            host: 89.169.157.242
             vaultToken: <VAULT_DEV_ROOT_TOKEN>
         frontend:
-          image: <dockerhub-user>/sausage-frontend:latest
+          image: sweetmarinesh/sausage-frontend:latest
           ingress:
             host: s25829852.2sem.students-projects.ru
         backend:
-          image: <dockerhub-user>/sausage-backend:latest
+          image: sweetmarinesh/sausage-backend:latest
         backend-report:
-          image: <dockerhub-user>/sausage-backend-report:latest
+          image: sweetmarinesh/sausage-backend-report:latest
   syncPolicy:
     automated:
       prune: false

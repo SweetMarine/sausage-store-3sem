@@ -15,9 +15,13 @@ spec:
       labels:
         app: mongodb
     spec:
+      securityContext:
+{{ toYaml .Values.mongodb.podSecurityContext | indent 8 }}
       containers:
       - name: mongodb
         image: mongo:7.0
+        securityContext:
+{{ toYaml .Values.global.containerSecurityContext | indent 10 }}
         envFrom:
           - configMapRef:
               name: mongodb-conf
@@ -63,9 +67,17 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+{{ toYaml .Values.mongodb.podSecurityContext | indent 8 }}
       containers:
       - name: mongodb-init
         image: mongo:7.0
+        securityContext:
+{{ toYaml .Values.global.containerSecurityContext | indent 10 }}
+        env:
+          # mongosh пишет историю в $HOME
+          - name: HOME
+            value: /tmp
         resources:
 {{ toYaml .Values.mongodb.initResources | indent 10 }}
         envFrom:
