@@ -45,7 +45,7 @@ variable "subnet_cidr" {
 variable "prod_zone" {
   description = "Зона доступности для vm-prod"
   type        = string
-  default     = "ru-central1-b"
+  default     = "ru-central1-d"
 }
 
 variable "prod_subnet_cidr" {
