@@ -12,14 +12,14 @@ COPY *.xml ./
 RUN mvn package -Dversion.application=${VERSION}
 
 # release
-FROM openjdk:16-jdk-alpine
+# openjdk:16-jdk-alpine удалён с Docker Hub; JRE 17 запускает байткод Java 16
+FROM eclipse-temurin:17-jre-alpine
 ARG VERSION=${VERSION}
 WORKDIR /app
 # создаём пользователя jaruser
 RUN addgroup --system -g 1001 jaruser \
     && adduser -S -u 1001 -s /bin/false -G jaruser jaruser -D -H \
-    && apk add --no-cache dumb-init==1.2.5-r0 \
-    && apk add --update curl \
+    && apk add --no-cache dumb-init curl \
     && rm -rf /var/cache/apk/* \
     && mkdir -p /logs/reports \
     && chown -R jaruser:jaruser /logs
