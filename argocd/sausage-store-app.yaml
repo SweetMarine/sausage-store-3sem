@@ -24,7 +24,7 @@ spec:
       values: |
         global:
           vault:
-            host: 89.169.157.242
+            host: 89.169.151.166
             vaultToken: <VAULT_DEV_ROOT_TOKEN>
         frontend:
           image: sweetmarinesh/sausage-frontend:latest

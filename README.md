@@ -16,11 +16,11 @@
 | Что | Ссылка |
 |---|---|
 | GitLab-проект (CI/CD, Terraform state) | https://cloud-services-engineer.gitlab.students-projects.ru/s25829852/sausage-store |
-| Пайплайн `terraform` (checkov → plan → apply → terratest) | https://cloud-services-engineer.gitlab.students-projects.ru/s25829852/sausage-store/-/pipelines/24637 |
+| Пайплайн `terraform` (checkov → plan → apply → terratest) | https://cloud-services-engineer.gitlab.students-projects.ru/s25829852/sausage-store/-/pipelines/24672 |
 | Пайплайн `ansible` (Docker + Vault на vm-dev) | https://cloud-services-engineer.gitlab.students-projects.ru/s25829852/sausage-store/-/pipelines/24641 |
 | Пайплайн `k8s` (образы в Docker Hub, чарт в Nexus) | https://cloud-services-engineer.gitlab.students-projects.ru/s25829852/sausage-store/-/pipelines/24644 |
 | Terraform state | GitLab → Operate → Terraform states → `tfstate` |
-| Vault (dev) | http://89.169.157.242:8200 |
+| Vault (dev) | http://89.169.151.166:8200 |
 | Helm-репозиторий Nexus | https://nexus.infra.students-projects.ru/repository/s25829852-helm/ |
 | Приложение ArgoCD | `sausage-store-s25829852`, проект `s25829852`, https://argocd.infra.students-projects.ru/applications |
 | Сайт | https://s25829852.2sem.students-projects.ru |

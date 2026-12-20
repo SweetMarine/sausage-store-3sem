@@ -6,7 +6,7 @@ global:
     capabilities:
       drop: ["ALL"]
   vault:
-    host: 89.169.157.242
+    host: 89.169.151.166
     name: vault
     vaultToken: someToken
 
