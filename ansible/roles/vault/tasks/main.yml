@@ -26,10 +26,9 @@
       community.docker.docker_image:
         name: "{{ vault_image }}"
         source: pull
-      register: vault_image_pull
-      retries: 2
-      delay: 10
-      until: vault_image_pull is succeeded
+      # Docker Hub с ВМ в Yandex Cloud может зависать без ошибки — ограничиваем время
+      async: "{{ vault_pull_timeout }}"
+      poll: 10
 
   rescue:
     - name: Collect network diagnostics from the VM

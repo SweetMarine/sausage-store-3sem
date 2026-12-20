@@ -5,6 +5,8 @@ vault_image: "hashicorp/vault:{{ vault_version }}"
 # собрать образ локально из бинарника с зеркала HashiCorp в Yandex Cloud
 vault_releases_mirror: https://hashicorp-releases.yandexcloud.net
 vault_build_dir: /opt/vault/build
+# Сколько секунд ждать docker pull перед переходом к локальной сборке
+vault_pull_timeout: 180
 vault_container_name: vault
 vault_port: 8200
 vault_addr: "http://127.0.0.1:{{ vault_port }}"
