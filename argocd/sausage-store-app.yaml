@@ -24,7 +24,7 @@ spec:
       values: |
         global:
           vault:
-            host: 89.169.151.166
+            # host не задаём: берётся из values.yaml чарта (IP vm-dev обновляется при восстановлении)
             vaultToken: <VAULT_DEV_ROOT_TOKEN>
         frontend:
           image: sweetmarinesh/sausage-frontend:latest
